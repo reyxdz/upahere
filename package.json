@@ -6,8 +6,15 @@
     "node": "24.x"
   },
   "scripts": {
+    "prepare": "node .githooks/install.mjs",
     "dev": "pnpm --filter @upahere/web dev",
     "build": "pnpm --filter @upahere/web build",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "check": "biome check --error-on-warnings .",
+    "fix": "biome check --write .",
+    "test": "pnpm -r test && node --test .githooks/rules.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.4.2"
   }
 }
