@@ -34,11 +34,14 @@ export function isContributor(name, email) {
   );
 }
 
+// GitHub itself is the committer when a button on its website makes the commit.
+export function isGitHub(name, email) {
+  return name === "GitHub" && email === "noreply@github.com";
+}
+
 export function messageProblems(message) {
   const problems = [];
-  // With `git commit -v`, everything below this line is a diff that Git removes.
-  const [text] = message.split(/^# -+ >8 -+$/m);
-  for (const line of text.split(/\r?\n/)) {
+  for (const line of message.split(/\r?\n/)) {
     const credit = line.match(/^\s*([a-z-]+-by)\s*:\s*(.*)$/i);
     if (credit) {
       const person = credit[2].match(/^(.*?)\s*<([^<>]*)>\s*$/);

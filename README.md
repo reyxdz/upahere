@@ -25,6 +25,6 @@ pnpm test
 pnpm build
 ```
 
-`pnpm fix` repairs formatting for you.
+`pnpm fix` repairs formatting for you. GitHub runs the same checks on every pull request, and also checks its commits and text.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the structure and rules of the project
