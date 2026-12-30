@@ -1,0 +1,13 @@
+{
+  "name": "upahere",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @upahere/web dev",
+    "build": "pnpm --filter @upahere/web build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}
