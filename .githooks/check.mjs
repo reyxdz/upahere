@@ -1,6 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { fileProblems, isContributor, messageProblems } from "./rules.mjs";
+import {
+  fileProblems,
+  isContributor,
+  isGitHub,
+  messageProblems,
+} from "./rules.mjs";
 
 const problems = [];
 
@@ -113,16 +118,26 @@ function beforeCommit() {
   checkFormat();
 }
 
-function checkCommit(id) {
+function checkCommit(id, onGitHub = false) {
   const where = `Commit ${id.slice(0, 7)}`;
-  const format = "--format=%an%x00%ae%x00%cn%x00%ce%x00%B";
+  const format = "--format=%an%x00%ae%x00%cn%x00%ce%x00%P%x00%B";
   const details = git(["show", "--no-patch", format, id])
     .toString("utf8")
     .split("\0");
-  const [authorName, authorEmail, committerName, committerEmail, message] =
-    details;
+  const [
+    authorName,
+    authorEmail,
+    committerName,
+    committerEmail,
+    parents,
+    message,
+  ] = details;
   checkPerson("author", authorName, authorEmail, where);
-  checkPerson("committer", committerName, committerEmail, where);
+  // GitHub may be the committer only of a merge made on its website.
+  const isMerge = parents.includes(" ");
+  if (!(onGitHub && isMerge && isGitHub(committerName, committerEmail))) {
+    checkPerson("committer", committerName, committerEmail, where);
+  }
   report(where, messageProblems(message));
   checkFiles(
     paths(["diff-tree", "-r", "-m", "--root", "--no-commit-id", id]),
@@ -144,16 +159,36 @@ function beforePush() {
   for (const id of commits.split("\n").filter(Boolean)) checkCommit(id);
 }
 
+function beforeCommitMessage(file) {
+  // With `git commit -v`, everything below this line is a diff that Git removes.
+  const [message] = readFileSync(file, "utf8").split(/^# -+ >8 -+$/m);
+  report("This commit", messageProblems(message));
+}
+
+function pullRequest() {
+  const { BASE_SHA, HEAD_SHA, PR_TITLE, PR_BODY } = process.env;
+  if (!BASE_SHA || !HEAD_SHA)
+    throw new Error("BASE_SHA and HEAD_SHA are needed.");
+  const commits = git(["rev-list", HEAD_SHA, `^${BASE_SHA}`]).toString("utf8");
+  for (const id of commits.split("\n").filter(Boolean)) checkCommit(id, true);
+  report(
+    "The pull request text",
+    messageProblems(`${PR_TITLE ?? ""}\n${PR_BODY ?? ""}`),
+  );
+}
+
 const [hook, file] = process.argv.slice(2);
 
 if (hook === "pre-commit") beforeCommit();
-else if (hook === "commit-msg")
-  report("This commit", messageProblems(readFileSync(file, "utf8")));
+else if (hook === "commit-msg") beforeCommitMessage(file);
 else if (hook === "pre-push") beforePush();
+else if (hook === "pull-request") pullRequest();
 else throw new Error(`Unknown hook: ${hook}`);
 
 if (problems.length > 0) {
-  console.error(`\nStopped by the ${hook} hook:\n`);
+  console.error(
+    `\nStopped by the ${hook} ${hook === "pull-request" ? "check" : "hook"}:\n`,
+  );
   for (const problem of problems) console.error(`- ${problem}`);
   console.error("\nFix this, then try again. Never skip the hooks.\n");
   process.exitCode = 1;
