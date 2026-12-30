@@ -5,6 +5,7 @@ import {
   isContributor,
   isGitHub,
   messageProblems,
+  pullRequestProblems,
 } from "./rules.mjs";
 
 const problems = [];
@@ -165,16 +166,16 @@ function beforeCommitMessage(file) {
   report("This commit", messageProblems(message));
 }
 
+// Runs on GitHub with main checked out, so HEAD is main and these rules are main's.
 function pullRequest() {
-  const { BASE_SHA, HEAD_SHA, PR_TITLE, PR_BODY } = process.env;
-  if (!BASE_SHA || !HEAD_SHA)
-    throw new Error("BASE_SHA and HEAD_SHA are needed.");
-  const commits = git(["rev-list", HEAD_SHA, `^${BASE_SHA}`]).toString("utf8");
+  const { HEAD_SHA, PR_TITLE = "", PR_BODY = "" } = process.env;
+  if (!HEAD_SHA) throw new Error("HEAD_SHA is needed.");
+  const commits = git(["rev-list", HEAD_SHA, "^HEAD"]).toString("utf8");
   for (const id of commits.split("\n").filter(Boolean)) checkCommit(id, true);
-  report(
-    "The pull request text",
-    messageProblems(`${PR_TITLE ?? ""}\n${PR_BODY ?? ""}`),
-  );
+  const template = readFileSync(".github/pull_request_template.md", "utf8");
+  const files = paths(["diff", `HEAD...${HEAD_SHA}`]);
+  report("The pull request", messageProblems(`${PR_TITLE}\n${PR_BODY}`));
+  report("The pull request", pullRequestProblems(PR_BODY, files, template));
 }
 
 const [hook, file] = process.argv.slice(2);

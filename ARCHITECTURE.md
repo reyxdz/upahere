@@ -84,7 +84,7 @@ upahere/
 │   ├── decisions/                    numbered decision records
 │   ├── constraints.md                facts about users and the law that shape the design
 │   └── runbooks/                     deploy, restore a backup, handle a data incident
-├── .github/                          CI workflows and pull request template
+├── .github/                          CI workflows, code owners and pull request template
 ├── .githooks/                        local checks before a commit
 ├── ARCHITECTURE.md                   this file
 ├── .env.example                      every variable name, with no real values
@@ -276,11 +276,11 @@ Every fixed bug gets a test that fails without the fix.
 
 1. **Staging and production are separate Supabase projects.** Never copy real tenant data out of production.
 2. **Secrets live in the hosting settings,** never in the repository, a chat or a screenshot. The app refuses to start if one is missing.
-3. **One branch and one pull request per change,** started fresh from `main`.
+3. **One branch and one pull request per change,** started fresh from `main` and merged by squash only.
 4. **CI must pass:** formatting, lint, types, tests, migration check and build.
 5. **Only the owner approves, merges and releases.**
 6. **Never force-push or rewrite pushed history.**
-7. **Real people only.** Every commit is authored, committed and co-authored by a real person on the contributor list. Never credit a tool in commits, pull requests or code comments. GitHub may appear as the committer when the owner merges on the website.
+7. **Real people only.** Every commit is authored, committed and co-authored by a real person on the contributor list. Never credit a tool in commits, pull requests or code comments. GitHub may appear as the committer when the owner squash merges or presses "Update branch" on the website.
 8. **Every release can be undone.** Because of section 10, rule 3, the previous version still works with the new database.
 
 ## 12. Code rules

@@ -1,0 +1,49 @@
+name: Pull request audit
+
+# pull_request_target always runs main's copy of this file and of the script,
+# so a pull request cannot change the check that judges it. This is safe only
+# because nothing from the pull request runs here. Its commits are read as data.
+# Never add a step that installs, builds or runs the pull request's code.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-audit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-audit:
+    # The rule that protects main waits for a check with this exact name.
+    name: pr-audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Get the code of main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Get the commits of the pull request, as data only
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags origin "refs/pull/$NUMBER/head"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+
+      # Text from the pull request goes through the environment, never into the command.
+      - name: Check the commits, the files and the text
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node .githooks/check.mjs pull-request

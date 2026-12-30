@@ -6,6 +6,7 @@ import {
   isContributor,
   isGitHub,
   messageProblems,
+  pullRequestProblems,
 } from "./rules.mjs";
 
 const [person] = contributors;
@@ -97,4 +98,58 @@ test("ordinary text is not mistaken for a secret", () => {
   const text =
     "postgres://localhost:5432/app\nsb_publishable_key\ntask-management\nNEXT_PUBLIC_URL=";
   assert.deepEqual(fileProblems("notes.md", text), []);
+});
+
+const template = "## Checklist\n\n- [ ] One change\n- [ ] Tests pass\n";
+const complete = `## What and why
+
+Adds bills.
+
+## How to verify
+
+1. Open the page.
+
+## Checklist
+
+- [x] One change
+- [X] Tests pass
+`;
+
+test("a complete pull request passes, also with Windows line breaks", () => {
+  const files = ["packages/core/src/bill.ts", "packages/core/src/bill.test.ts"];
+  for (const body of [complete, complete.replaceAll("\n", "\r\n")])
+    assert.deepEqual(pullRequestProblems(body, files, template), []);
+});
+
+test("an unfinished pull request is stopped", () => {
+  for (const [from, to] of [
+    ["Adds bills.", ""],
+    ["Adds bills.", "<!-- Adds bills. -->"],
+    ["## How to verify", "## Something else"],
+    ["- [x] One change", "- [ ] One change"],
+    ["- [x] One change\n", ""],
+  ]) {
+    const body = complete.replace(from, to);
+    assert.equal(pullRequestProblems(body, [], template).length, 1, to);
+  }
+  assert.equal(pullRequestProblems("", [], template).length, 5);
+});
+
+test("files that need a reason are stopped until the text gives one", () => {
+  for (const [label, files] of [
+    ["No tests", ["apps/web/src/app/page.tsx"]],
+    ["Lockfile only", ["pnpm-lock.yaml"]],
+    ["Tooling change", ["biome.json", "packages/core/package.json"]],
+  ]) {
+    const check = (line) =>
+      pullRequestProblems(
+        complete.replace("Adds bills.", `Adds bills.\n\n${line}`),
+        files,
+        template,
+      ).length;
+    assert.equal(check(""), 1, label);
+    assert.equal(check(`${label}: n/a`), 1, label);
+    assert.equal(check(`<!-- ${label}: a hidden reason -->`), 1, label);
+    assert.equal(check(`${label}: a clear and real reason`), 0, label);
+  }
 });
