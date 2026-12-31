@@ -1,6 +1,6 @@
 # 0001. Squash merges only, and an audit that a pull request cannot change
 
-- **Status:** accepted
+- **Status:** this is accepted
 - **Date:** December 30, 2026
 - **Decided by:** reyxdz
 
